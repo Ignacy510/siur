@@ -1,5 +1,7 @@
 # Projekt PSiR — Zespół Z11 (`2D Mesh` + `2D Vector Quantization`)
 
+> **DO OBRONY USTNEJ:** Przystępny opis działania systemu, każdego pliku po odchudzeniu oraz gotowy podział materiału na 3 osoby (Szymon Prusaczyk, Sebastian Olek, Ignacy Kopka) znajduje się w **[README_OBRONA.md](README_OBRONA.md)**.
+
 > **UWAGA DLA AGENTÓW AI I DEWELOPERÓW:**  
 > **Nie uruchamiaj ani nie kompiluj tego projektu natywnie na Windows ani macOS.**  
 > System wymaga środowiska **Linux** (w praktyce przedmiotowej maszyny wirtualnej VirtualBox **`iot`**) z zainstalowanym emulatorem **`EBSimUnoEthCurses`** oraz **`platformio`**.
@@ -12,7 +14,7 @@ System emuluje wieloprocesor z pamięcią rozproszoną (*message passing*) poł�
 
 Skład uruchomieniowy:
 - **`linux/ine`** — proces linuksowy emulatora sieci połączeń (*Interconnection Network Emulator*). Emuluje **wyłącznie warstwę łącza (LIP)** nad UDP.
-- **`linux/io_node`** — proces linuksowy węzła I/O z tekstowym menu operatora (`ALP_ADDR_IO = 0xFF`, połączony z `CPU(0,0)` port `4`).
+- **`linux/io_node`** — proces linuksowy węzła I/O z prostym tekstowym menu operatora (`ALP_ADDR_IO = 0xFF`, połączony z `CPU(0,0)` port `4`).
 - **`W * H` instancji `EBSimUnoEthCurses`** — niezależne emulatory Arduino UNO (ATmega328P) realizujące warstwę LIP, routing XY w warstwie ALP oraz obliczenia VQ.
 
 Szczegółowa specyfikacja protokołów binarnych (`LIP`, `ALP`), routingu XY i architektury znajduje się w [DOCS.md](DOCS.md).
@@ -89,42 +91,38 @@ Przydatne komendy pomocnicze:
 
 | Opcja | Działanie |
 |---|---|
-| `1` | `[Demo 1]` Wysłanie pakietu testowego `ALP_PING` do wybranego CPU (`x y` lub `0xXY`) i odbiór `ALP_PONG` |
-| `2` | `[Demo 2]` 2D VQ: ręczne podanie książki kodowej oraz punktu zapytania `(x, y)` |
-| `3` | `[Demo 2]` 2D VQ: załadowanie przykładowej książki kodowej (`N=10`) i kwantyzacja podanego `(x, y)` |
-| `4` | `[Demo 2]` 2D VQ: kwantyzacja kolejnego punktu `(x, y)` na bieżącej książce kodowej |
-| `5` | Wyświetlenie adresów ALP i topologii siatki |
+| `1` | `[Etap 1]` Wysłanie pakietu testowego `ALP_PING` do wybranego CPU (`0xXY`) i odbiór `ALP_PONG` |
+| `2` | `[Etap 2]` 2D VQ: wczytanie książki kodowej (`N` wektorów) i rozesłanie do węzłów CPU |
+| `3` | `[Etap 2]` 2D VQ: kwantyzacja punktu `(x, y)` na załadowanej książce kodowej |
 | `0` | Zamknięcie `io_node` |
 
 ---
 
 ## 5. Uruchamianie i testowanie automatyczne (dla agentów AI / tryb headless)
 
-Ponieważ `io_node` domyślnie działa interaktywnie na pierwszym planie, agenci AI powinni uruchamiać infrastrukturę w trybie `NO_IO=1`, a następnie sterować `io_node` przez `stdin`:
+Ponieważ `io_node` domyślnie działa interaktywnie na pierwszym planie, można uruchomić infrastrukturę w trybie `NO_IO=1`, a następnie sterować `io_node` przez `stdin`:
 
 ```bash
 # 1. Start INE + 4 emulatorów CPU w tle (czeka na "CPU: 4/4" w run/ine.log)
 NO_IO=1 ./scripts/run_demo.sh 2 2
 
-# 2. Przykładowy przebieg testowy (PING -> preset N=10 -> 3 zapytania -> wyjście)
-printf '1\n1 1\n-\n3\n3 3\n4\n18 6\n4\n-55 -48\n0\n' | ./linux/io_node 127.0.0.1 5000 5099
+# 2. Przykładowy przebieg testowy (PING 0x11 -> książka N=4 -> zapytanie (8,2) -> wyjście)
+printf '1\n0x11\n2\n4\n0 0\n10 0\n0 10\n10 10\n3\n8 2\n0\n' | ./linux/io_node 127.0.0.1 5000 5099
 
 # 3. Obowiązkowe sprzątanie procesów po testach
 ./scripts/stop_demo.sh
 ```
 
-### Oczekiwane wyniki dla powyższego testu referencyjnego (`2x2`, preset `N=10`)
+### Oczekiwane wyniki dla powyższego testu referencyjnego (`2x2`, `N=4`)
 1. **`PING` do `CPU(1,1)` (`0x11`):**
-   - `io_node` odbiera `ALP_PONG` z tekstem `HELLO_PSIR_Z11`.
+   - `io_node` odbiera `ALP_PONG` od `CPU(1,1) [0x11]`.
    - W `run/ine.log` pojawiają się wpisy `[HOP]` zgodne z routingiem XY:
      - tam: `IO(0xFF) -> CPU(0,0) -> CPU(1,0) -> CPU(1,1)`,
      - powrót: `CPU(1,1) -> CPU(0,1) -> CPU(0,0) -> IO(0xFF)`.
-2. **Zapytanie `(3, 3)`:** remis między `[8]=(3,4)` i `[9]=(4,3)` → wygrywa mniejszy globalny indeks **`8`**, `dist^2 = 1`.
-3. **Zapytanie `(18, 6)`:** wygrywa indeks **`3`** (`(20,5)`), `dist^2 = 5`.
-4. **Zapytanie `(-55, -48)`:** wygrywa indeks **`7`** (`(-50,-50)`), `dist^2 = 29`.
+2. **Zapytanie `(8, 2)`:** wygrywa indeks **`1`** (`(10, 0)`), `dist^2 = 8`.
 
 ### Gdzie szukać logów przy debugowaniu
-- **`run/ine.log`** — rejestracje węzłów (`CPU: k/N`), przeskoki `[HOP]`, logi `[LOG]` z węzłów, odrzucenia `[DROP]` oraz podsumowanie metryk przy zamknięciu INE.
+- **`run/ine.log`** — rejestracje węzłów (`CPU: k/N`), przeskoki `[HOP]`, logi `[LOG]` z węzłów oraz odrzucenia `[DROP]`.
 - **`run/node_<k>/emu.log`** — wyjście konsoli konkretnej instancji emulatora `EBSimUnoEthCurses` dla węzła `k`.
 
 ---
@@ -133,6 +131,7 @@ printf '1\n1 1\n-\n3\n3 3\n4\n18 6\n4\n-55 -48\n0\n' | ./linux/io_node 127.0.0.1
 
 | Ścieżka | Zawartość |
 |---|---|
+| [README_OBRONA.md](README_OBRONA.md) | Przystępny przewodnik do obrony ustnej i podział kodu na 3 osoby |
 | [common/](common/) | Wspólne definicje protokołów i serializacji Big-Endian ([proto_lip.h](common/proto_lip.h), [proto_alp.h](common/proto_alp.h)) |
 | [linux/](linux/) | Emulator sieci połączeń [ine.c](linux/ine.c), węzeł I/O [io_node.c](linux/io_node.c), warstwa LIP/ALP na Linuksa oraz [Makefile](linux/Makefile) |
 | [arduino/](arduino/) | Firmware węzła CPU dla AVR ([main.cpp](arduino/src/main.cpp), [lip_avr.cpp](arduino/src/lip_avr.cpp), [alp_avr.cpp](arduino/src/alp_avr.cpp), [vq_app.cpp](arduino/src/vq_app.cpp)), konfiguracja [platformio.ini](arduino/platformio.ini), plik `emulino.eeprom` oraz biblioteka `ZsutEthernet` |
@@ -149,13 +148,13 @@ printf '1\n1 1\n-\n3\n3 3\n4\n18 6\n4\n-55 -48\n0\n' | ./linux/io_node 127.0.0.1
    - Jako aplikacja `ncurses` wymaga własnego pseudoterminala (**PTY**) z ciągłym odczytem wyjścia — zapewnia to wbudowany wrapper `python3` (`pty.fork()`) w [scripts/run_demo.sh](scripts/run_demo.sh).
 2. **Specyfika biblioteki `ZsutEthernetUDP` w emulatorze:**
    - `write()` i `endPacket()` zawsze zwracają `0` — nie traktuj `0` jako błędu transmisji.
-   - Nie używaj `Udp.flush()` — nadmiarowe bajty doczytuj pętlą `while (Udp.parsePacket() > 0) Udp.read();`.
+   - Nie używaj `Udp.flush()` — nadmiarowe bajty doczytuj pętlą `while (Udp.parsePacket() > 0) (void)Udp.read();`.
    - Do pomiaru czasu na AVR używaj `ZsutMillis()` zamiast `millis()`.
 3. **1-slotowy bufor odbiorczy UDP w emulatorze:**
    - Nie usuwaj kolejek *stop-and-wait* po stronie `linux/ine.c` (maks. 1 ramka w locie do węzła) ani 2-slotowego bufora kołowego z wstrzymaniem `ACK` w `arduino/src/lip_avr.cpp`.
 4. **Limity sprzętowe ATmega328P i arytmetyka VQ:**
-   - Pamięć: 2 KB SRAM (obecnie ok. 808 B / 39.5%) i 32 KB Flash (ok. 7680 B / 23.8%).
-   - Brak `float`/`double`; współrzędne są ograniczone do `[-16383, 16383]` (gwarantuje brak przepełnienia `int32_t`/`uint32_t` przy $d^2 = (x_i - q_x)^2 + (y_i - q_y)^2$); limit lokalnej książki na węzeł wynosi `ALP_VQ_MAX_LOCAL_VECTORS = 32`.
+   - Pamięć: 2 KB SRAM i 32 KB Flash.
+   - Brak `float`/`double`; współrzędne są ograniczone do `[-16383, 16383]` (gwarantuje brak przepełnienia `int32_t`/`uint32_t` przy $d^2 = (x_i - q_x)^2 + (y_i - q_y)^2$); limit lokalnej książki na węzeł wynosi `ALP_VQ_MAX_LOCAL_VECTORS = 14`.
 5. **Ścisła separacja warstw (`INE` vs `ALP`):**
    - `linux/ine.c` emuluje wyłącznie warstwę łącza (LIP) i mapuje `(src_node, src_port) -> (dst_node, dst_port)` — **nie wolno** umieszczać w nim logiki routingu ALP. Routing XY realizują węzły przez `alp_route_next_port()` w [common/proto_alp.h](common/proto_alp.h).
 6. **Tymczasowa modyfikacja `arduino/src/node_config.h` podczas buildu:**

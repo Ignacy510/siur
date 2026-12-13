@@ -17,9 +17,6 @@ int lip_avr_send_data(uint8_t port, const uint8_t *alp_pkt, uint8_t len);
 int lip_avr_send_log(const char *msg);
 
 /* Nieblokujacy odbior ramki LIP_DATA. Zwraca dlugosc danych (>0) lub 0 gdy brak. */
-uint8_t lip_avr_recv_data(uint8_t *out_port, uint8_t *out_buf, uint8_t max_len);
-
-/* Okresowa obsluga warstwy Ethernet (wywolywac w loop()) */
-void lip_avr_maintain(void);
+uint8_t lip_avr_recv_data(uint8_t *out_buf, uint8_t max_len);
 
 #endif /* LIP_AVR_H */

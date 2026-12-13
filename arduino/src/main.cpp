@@ -12,7 +12,6 @@ void setup() {
 
     const uint8_t ine_ip[4] = { INE_IP_A, INE_IP_B, INE_IP_C, INE_IP_D };
     alp_avr_init((uint16_t)CPU_UDP_PORT, ine_ip, (uint16_t)INE_UDP_PORT);
-    vq_app_init();
 
     uint8_t a = alp_avr_my_addr();
     char msg[40];
@@ -29,5 +28,4 @@ void loop() {
     if (alp_avr_poll(&hdr, payload, sizeof(payload)) > 0) {
         vq_app_handle(&hdr, payload);
     }
-    alp_avr_tick();
 }
