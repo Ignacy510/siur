@@ -138,6 +138,7 @@ printf '1\n1 1\n-\n3\n3 3\n4\n18 6\n4\n-55 -48\n0\n' | ./linux/io_node 127.0.0.1
 | [arduino/](arduino/) | Firmware węzła CPU dla AVR ([main.cpp](arduino/src/main.cpp), [lip_avr.cpp](arduino/src/lip_avr.cpp), [alp_avr.cpp](arduino/src/alp_avr.cpp), [vq_app.cpp](arduino/src/vq_app.cpp)), konfiguracja [platformio.ini](arduino/platformio.ini), plik `emulino.eeprom` oraz biblioteka `ZsutEthernet` |
 | [scripts/](scripts/) | Automatyzacja buildu i uruchomienia: [build_all.sh](scripts/build_all.sh), [run_demo.sh](scripts/run_demo.sh), [stop_demo.sh](scripts/stop_demo.sh) |
 | [DOCS.md](DOCS.md) | Pełna dokumentacja techniczna (formaty ramek, interfejsy warstwowe, budżet pamięci, opis kodu) |
+| [context/](context/) | Materiały referencyjne z przedmiotu (treść projektu, instrukcje laboratoriów, slajdy z wykładów, alokacja zespołów) — tylko kontekst, niekompilowane |
 
 ---
 

@@ -1,9 +1,3 @@
-# Course materials (kept locally only)
-/laboratoria/
-/prezentacje_wykładowe/
-/projekt/
-/PSIR_alokacja_26Z.docx
-
 # Build and runtime artifacts
 /build/
 /run/
