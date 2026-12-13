@@ -1,0 +1,2 @@
+*.sh text eol=lf
+linux/Makefile text eol=lf

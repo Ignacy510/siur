@@ -1,0 +1,22 @@
+# Course materials (kept locally only)
+/laboratoria/
+/prezentacje_wykładowe/
+/projekt/
+/PSIR_alokacja_26Z.docx
+
+# Build and runtime artifacts
+/build/
+/run/
+arduino/.pio/
+linux/ine
+linux/io_node
+*.o
+*.hex
+*.elf
+*.log
+*.pid
+
+# Editor / OS files
+.vscode/
+.DS_Store
+Thumbs.db
